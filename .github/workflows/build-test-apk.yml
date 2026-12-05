@@ -1,0 +1,60 @@
+# DARKLINK v2 — Trial APK (release) via GitHub Actions. NO EAS.
+# Builds the Phase 1 scaffold (and later phases) into a self-contained
+# APK published on a test release tag for Alex to try on his phone.
+# No Firebase / google-services.json in Phase 1 — no secrets needed.
+name: Build test APK (v2)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-test-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prebuild Android (fresh native project)
+        run: npx expo prebuild --platform android --clean
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMGR="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMGR" ] || SDKMGR="${ANDROID_HOME}/cmdline-tools/16.0/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Publish test release with the APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-apk-v2
+          name: Test APK — DARKLINK v2 (release)
+          body: |
+            Test (release) build of DARKLINK v2 for trying on a phone.
+            Self-contained: the JS bundle is inside the APK, no dev server needed.
+            Uninstall any previous DARKLINK v2 trial build first (different signature).
+          files: android/app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: true
