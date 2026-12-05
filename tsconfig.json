@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true},"exclude":["supabase"],"extends":"expo/tsconfig.base"}
